@@ -4,20 +4,29 @@
     'use strict';
     var me = document.currentScript;
     var base = new URL('../', me.src);
-    var W = 320, H = 400, COLS = 8;
+    var W = 240, H = 300, COLS = 8;
     // 名前: [コマ数, 1秒のコマ数]
     var SHEETS = { idle: [64, 20], walk: [36, 30], back: [36, 30], run: [24, 34], wave: [56, 32], jump: [48, 30], spin: [48, 27], dance: [48, 26], bow: [64, 21], turn: [72, 24] };
     var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var SIZES = { turn: [400, 500], 'stage-wave': [480, 600] };
+    var SIZES = { turn: [320, 400], 'stage-wave': [384, 480], first: [240, 300] };
     var images = {};
     // wave の画像の並び: 手を上げる12コマ → ふる32コマ（繰り返す）→ 下ろす12コマ
     var WAVE = { up: 12, loop: 32, down: 12 };
     function sheet(name) {
         if (!images[name]) {
             images[name] = new Image();
-            images[name].src = new URL('img/medakachan3d/sprites/' + name + '.webp?v=5', base).href;
+            images[name].src = new URL('img/medakachan3d/sprites/' + name + '.webp?v=6', base).href;
         }
         return images[name];
+    }
+    function ready(name) {
+        var img = sheet(name);
+        return img.complete && img.naturalWidth > 0;
+    }
+    // 大きい画像はページの表示が終わってから読みこむ（本文や写真を先に出す）
+    function afterLoad(fn) {
+        if (document.readyState === 'complete') fn();
+        else addEventListener('load', fn, { once: true });
     }
     function draw(ctx, name, i) {
         var img = sheet(name);
@@ -53,7 +62,7 @@
                 if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); s.angle += e.key === 'ArrowLeft' ? 4 : -4; }
             });
         }
-        new IntersectionObserver(function (es) { s.seen = es[0].isIntersecting; if (s.seen) sheet(mode === 'turn' ? 'turn' : 'stage-wave'); }, { threshold: 0.25 }).observe(el);
+        new IntersectionObserver(function (es) { s.seen = es[0].isIntersecting; }, { threshold: 0.25 }).observe(el);
         return s;
     });
 
@@ -110,10 +119,19 @@
     }
 
     var anim = { name: 'idle', t: 0, once: false };
+    var waiting = null;
     function play(name, once) {
         if (anim.name === name && !once) return;
+        // 画像が届くまでは今の姿のまま。1回だけの動きは、届いてから始める
+        if (!ready(name)) {
+            if (once) {
+                waiting = name;
+                sheet(name).addEventListener('load', function () { if (waiting === name) play(name, true); }, { once: true });
+            }
+            return;
+        }
+        waiting = null;
         anim = { name: name, t: 0, once: !!once };
-        sheet(name);
     }
     var tricks = ['jump', 'spin', 'dance'], trick = 0;
     var talks = ['わっ、呼んだ？', 'くるっと回るよ。', '一緒に踊ろう。'];
@@ -152,6 +170,7 @@
         stages.forEach(function (s) {
             if (!s.seen) return;
             onStage = true;
+            if (document.readyState !== 'complete') return;
             var ok;
             if (s.mode === 'turn') {
                 if (!s.drag && !still) s.angle += dt * 6 + Math.abs(dy) / 15;
@@ -165,7 +184,7 @@
         // 大きい絵が見えている間は、隅の本体は引っこめる（同じ画面に2人出さない）
         var visible = !onStage;
         box.classList.toggle('is-hidden', !visible);
-        if (visible && !shown && !away) { shown = true; if (!still) play('wave', true); say(hello); }
+        if (visible && !shown && !away && document.readyState === 'complete') { shown = true; if (!still) play('wave', true); say(hello); }
 
         if (visible && !away) {
             if (dy) scrolledAt = now;
@@ -204,7 +223,11 @@
             if (still) i = 0;
             // 読みこみ前の動きは、直前の絵を残す
             var key = anim.name + i;
-            if (key !== drawn && draw(ctx, anim.name, i)) drawn = key;
+            if (key !== drawn) {
+                if (ready(anim.name)) { if (draw(ctx, anim.name, i)) drawn = key; }
+                else if (!drawn && draw(ctx, 'first', 0)) drawn = 'first';
+            }
+            if (document.readyState === 'complete') sheet('idle');
 
             // スクロールに少し遅れて、はずみながら追いつく
             if (!still) {
@@ -219,6 +242,15 @@
         }
         requestAnimationFrame(tick);
     }
-    ['idle', 'walk'].forEach(sheet);
+    sheet('first');
+    // 表示の後、よく使う動きから1つずつ先に読みこむ
+    afterLoad(function () {
+        var queue = still ? [] : ['walk', 'wave'];
+        (function next() {
+            if (!queue.length || away) return;
+            var img = sheet(queue.shift());
+            if (img.complete) next(); else img.addEventListener('load', next, { once: true });
+        })();
+    });
     requestAnimationFrame(tick);
 })();
