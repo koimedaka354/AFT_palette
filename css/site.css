@@ -391,3 +391,17 @@ a.topics-item::after { content: "→"; color: var(--rose); font-weight: 700; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
     .js .reveal { opacity: 1; transform: none; }
 }
+
+/* ---------- めだかちゃんの3D紹介（about.html） ---------- */
+.mk-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: center; margin-bottom: 8px; }
+.article .mk-hero img, .article .mk-grid img, .mk-grid video { display: block; width: 100%; height: auto; border-radius: var(--radius-md); background: #F8EAD6; }
+.mk-grid { display: grid; gap: 14px; margin: 0 0 1.4em; }
+.mk-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mk-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mk-grid figure { margin: 0; }
+.mk-grid figcaption { font-size: 13px; text-align: center; color: var(--ink-soft); }
+@media (max-width: 600px) {
+    .mk-hero { grid-template-columns: 1fr; }
+    .mk-three, .mk-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .mk-three figure:last-child { grid-column: 1 / -1; width: calc(50% - 7px); justify-self: center; }
+}
