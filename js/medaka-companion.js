@@ -8,14 +8,14 @@
     // 名前: [コマ数, 1秒のコマ数]
     var SHEETS = { idle: [64, 20], walk: [36, 30], back: [36, 30], run: [24, 34], wave: [56, 32], jump: [48, 30], spin: [48, 27], dance: [48, 26], bow: [64, 21], turn: [72, 24] };
     var still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var SIZES = { turn: [320, 400], 'stage-wave': [384, 480], first: [240, 300] };
+    var SIZES = { turn: [320, 400], first: [240, 300] };
     var images = {};
     // wave の画像の並び: 手を上げる12コマ → ふる32コマ（繰り返す）→ 下ろす12コマ
     var WAVE = { up: 12, loop: 32, down: 12 };
     function sheet(name) {
         if (!images[name]) {
             images[name] = new Image();
-            images[name].src = new URL('img/medakachan3d/sprites/' + name + '.webp?v=6', base).href;
+            images[name].src = new URL('img/medakachan3d/sprites/' + name + '.webp?v=7', base).href;
         }
         return images[name];
     }
@@ -46,22 +46,19 @@
         return c;
     }
 
-    // ---------- 本文の中の舞台（data-mk-stage="wave" / "turn"） ----------
+    // ---------- 本文の中の舞台（data-mk-stage="turn"） ----------
     var stages = [].map.call(document.querySelectorAll('[data-mk-stage]'), function (el) {
-        var mode = el.getAttribute('data-mk-stage');
-        var c = canvas(mode === 'turn' ? '3Dのめだかちゃん。左右にドラッグすると一周まわります' : '手をふる3Dのめだかちゃん');
-        var s = { el: el, c: c, ctx: c.getContext('2d'), mode: mode, angle: 0, drag: null, seen: false, ready: false };
+        var c = canvas('3Dのめだかちゃん。左右にドラッグすると一周まわります');
+        var s = { el: el, c: c, ctx: c.getContext('2d'), angle: 0, drag: null, seen: false, ready: false };
         el.appendChild(c);
-        if (mode === 'turn') {
-            c.tabIndex = 0;
-            c.addEventListener('pointerdown', function (e) { s.drag = { x: e.clientX, a: s.angle }; c.setPointerCapture(e.pointerId); });
-            c.addEventListener('pointermove', function (e) { if (s.drag) s.angle = s.drag.a - (e.clientX - s.drag.x) / 4; });
-            c.addEventListener('pointerup', function () { s.drag = null; });
-            c.addEventListener('pointercancel', function () { s.drag = null; });
-            c.addEventListener('keydown', function (e) {
-                if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); s.angle += e.key === 'ArrowLeft' ? 4 : -4; }
-            });
-        }
+        c.tabIndex = 0;
+        c.addEventListener('pointerdown', function (e) { s.drag = { x: e.clientX, a: s.angle }; c.setPointerCapture(e.pointerId); });
+        c.addEventListener('pointermove', function (e) { if (s.drag) s.angle = s.drag.a - (e.clientX - s.drag.x) / 4; });
+        c.addEventListener('pointerup', function () { s.drag = null; });
+        c.addEventListener('pointercancel', function () { s.drag = null; });
+        c.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); s.angle += e.key === 'ArrowLeft' ? 4 : -4; }
+        });
         new IntersectionObserver(function (es) { s.seen = es[0].isIntersecting; }, { threshold: 0.25 }).observe(el);
         return s;
     });
@@ -171,13 +168,8 @@
             if (!s.seen) return;
             onStage = true;
             if (document.readyState !== 'complete') return;
-            var ok;
-            if (s.mode === 'turn') {
-                if (!s.drag && !still) s.angle += dt * 6 + Math.abs(dy) / 15;
-                ok = draw(s.ctx, 'turn', ((Math.floor(s.angle) % 72) + 72) % 72);
-            } else {
-                ok = draw(s.ctx, 'stage-wave', still ? 0 : Math.floor(now / 1000 * SHEETS.wave[1]) % WAVE.loop);
-            }
+            if (!s.drag && !still) s.angle += dt * 6 + Math.abs(dy) / 15;
+            var ok = draw(s.ctx, 'turn', ((Math.floor(s.angle) % 72) + 72) % 72);
             if (ok && !s.ready) { s.ready = true; s.el.classList.add('is-live'); }
         });
 
